@@ -7,7 +7,11 @@
 //  Created by likai.123 on 2023/9/11.
 //
 
+#if TARGET_OS_IPHONE
 #import <UIKit/UIKit.h>
+#elif TARGET_OS_MAC
+#import <AppKit/AppKit.h>
+#endif
 
 @class LookinTwoTuple;
 

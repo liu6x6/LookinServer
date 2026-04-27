@@ -1,0 +1,97 @@
+// swift-tools-version:5.3
+// The swift-tools-version declares the minimum version of Swift required to build this package.
+
+import PackageDescription
+
+let package = Package(
+    name: "LookinServer",
+    platforms: [
+        .iOS(.v9), .tvOS(.v9), .macOS(.v10_14)
+    ],
+    products: [
+        .library(name: "LookinServer", targets: ["LookinServer", "LookinServerShared"]),
+        .library(name: "LookinServerMac", targets: ["LookinServerMac", "LookinServerShared"]),
+    ],
+    dependencies: [],
+    targets: [
+        .target(
+            name: "LookinServerShared",
+            dependencies: [.target(name: "LookinServerBase")],
+            path: "Src/Main/Shared",
+            publicHeadersPath: "",
+            cSettings: [
+                .headerSearchPath("**"),
+                .headerSearchPath("Category"),
+                .headerSearchPath("Message"),
+                .headerSearchPath("../../LookinServerMac/Classes"),
+                .headerSearchPath("Peertalk"),
+            ],
+            cxxSettings: [
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1", .when(configuration: .debug))
+            ]
+        ),
+        .target(
+            name: "LookinServer",
+            dependencies: [.target(name: "LookinServerShared"), .target(name: "LookinServerSwift")],
+            path: "Src/Main/Server",
+            exclude: ["include"],
+            publicHeadersPath: "include",
+            cSettings: [
+                .headerSearchPath("**"),
+                .headerSearchPath("Category"),
+                .headerSearchPath("Connection"),
+                .headerSearchPath("Connection/RequestHandler"),
+                .headerSearchPath("Inspect"),
+                .headerSearchPath("Others"),
+                .headerSearchPath("Perspective"),
+                .headerSearchPath("../Shared"),
+                .headerSearchPath("../Shared/Category"),
+                .headerSearchPath("../Shared/Message"),
+                .headerSearchPath("../Shared/Peertalk"),
+            ],
+            cxxSettings: [
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1", .when(configuration: .debug)),
+                .define("SPM_LOOKIN_SERVER_ENABLED", to: "1", .when(configuration: .debug))
+            ]
+        ),
+        .target(
+            name: "LookinServerMac",
+            dependencies: [.target(name: "LookinServerShared"), .target(name: "LookinServerBase")],
+            path: "LookinServerMac/Classes",
+            publicHeadersPath: "",
+            cSettings: [
+                .headerSearchPath("**"),
+                .headerSearchPath("../../Src/Main/Shared"),
+                .headerSearchPath("../../Src/Main/Shared/Category"),
+                .headerSearchPath("../../Src/Main/Shared/Message"),
+                .headerSearchPath("../../Src/Main/Shared/Peertalk"),
+            ],
+            cxxSettings: [
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1", .when(configuration: .debug)),
+                .define("TARGET_OS_OSX", to: "1", .when(configuration: .debug))
+            ]
+        ),
+        .target(
+            name: "LookinServerSwift",
+            dependencies: [.target(name: "LookinServerBase")],
+            path: "Src/Swift",
+            cxxSettings: [
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1", .when(configuration: .debug)),
+                .define("SPM_LOOKIN_SERVER_ENABLED", to: "1", .when(configuration: .debug))
+            ],
+            swiftSettings: [
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", .when(configuration: .debug)),
+                .define("SPM_LOOKIN_SERVER_ENABLED", .when(configuration: .debug))
+            ]
+        ),
+        .target(
+            name: "LookinServerBase",
+            dependencies: [],
+            path: "Src/Base",
+            publicHeadersPath: "",
+            cxxSettings: [
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1", .when(configuration: .debug))
+            ]
+        )
+    ]
+)

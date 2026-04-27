@@ -8,7 +8,11 @@
 //
 
 import Foundation
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 #if SPM_LOOKIN_SERVER_ENABLED
 import LookinServerBase
 #endif
@@ -25,16 +29,21 @@ public class LKS_SwiftTraceManager: NSObject {
                     let label: String? = child.label?.replacingOccurrences(of: "$__lazy_storage_$_", with: "")
                     let value = child.value
                     
-                    guard (value is UIView) || (value is CALayer) || (value is UIViewController) || (value is UIGestureRecognizer) else {
-                        return
-                    }
+                    #if canImport(UIKit)
+                    let shouldGuard = (value is UIView) || (value is CALayer) || (value is UIViewController) || (value is UIGestureRecognizer)
+                    #elseif canImport(AppKit)
+                    let shouldGuard = (value is NSView) || (value is CALayer) || (value is NSViewController) || (value is NSGestureRecognizer)
+                    #else
+                    let shouldGuard = false
+                    #endif
+                    guard shouldGuard else { return }
                     
                     guard let label = label, label.count > 0 else {
                         return
                     }
                     
                     let ivarTrace = LookinIvarTrace()
-                    ivarTrace.hostObject = hostObject
+                    
                     
                     ivarTrace.hostClassName = makeDisplayClassName(superClass: unwrappedCurrClass, childClass: initialInClass)
                     
@@ -42,7 +51,9 @@ public class LKS_SwiftTraceManager: NSObject {
                     
                     if (value === hostObject) {
                         ivarTrace.relation = LookinIvarTraceRelationValue_Self
-                    } else if let hostView = hostObject as? UIView {
+                    }
+                    #if canImport(UIKit)
+                    if let hostView = hostObject as? UIView {
                         var ivarLayer: CALayer? = nil
                         if let layer = value as? CALayer {
                             ivarLayer = layer
@@ -53,6 +64,19 @@ public class LKS_SwiftTraceManager: NSObject {
                             ivarTrace.relation = "superview"
                         }
                     }
+                    #elseif canImport(AppKit)
+                    if let hostView = hostObject as? NSView {
+                        var ivarLayer: CALayer? = nil
+                        if let layer = value as? CALayer {
+                            ivarLayer = layer
+                        } else if let view = value as? NSView {
+                            ivarLayer = view.layer
+                        }
+                        if let layer = ivarLayer, let hostLayer = hostView.layer, layer.superlayer === hostLayer {
+                            ivarTrace.relation = "superview"
+                        }
+                    }
+                    #endif
                     value.lks_ivarTraces = (value.lks_ivarTraces ?? []) + [ivarTrace]
                 }
             }

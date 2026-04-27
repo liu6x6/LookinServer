@@ -1,0 +1,191 @@
+#import "LKS_MacConnectionManager.h"
+#import "Lookin_PTChannel.h"
+#import "LookinDefines.h"
+#import "LookinConnectionAttachment.h"
+#import "LookinConnectionResponseAttachment.h"
+#import "LookinAppInfo.h"
+#import "LKS_MacHierarchyMaker.h"
+#import "LKS_MacAdapter.h"
+#import <AppKit/AppKit.h>
+#import "LookinStaticAsyncUpdateTask.h"
+#import "LookinDisplayItemDetail.h"
+#import "LookinObject.h"
+
+@interface LKS_MacConnectionManager () <Lookin_PTChannelDelegate>
+@property (nonatomic, strong) Lookin_PTChannel *peerChannel;
+@end
+
+@implementation LKS_MacConnectionManager
+
++ (instancetype)sharedInstance {
+    static LKS_MacConnectionManager *sharedInstance;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        sharedInstance = [[LKS_MacConnectionManager alloc] init];
+    });
+    return sharedInstance;
+}
+
++ (void)load {
+    // Automatically start listening when the framework is loaded
+    [self sharedInstance];
+}
+
+- (instancetype)init {
+    if (self = [super init]) {
+        [self searchPortToListenIfNoConnection];
+    }
+    return self;
+}
+
+- (void)searchPortToListenIfNoConnection {
+    if (self.peerChannel.isConnected) {
+        return;
+    }
+    NSLog(@"LookinServerMac - Searching port to listen...");
+    [self.peerChannel close];
+    self.peerChannel = nil;
+    
+    [self _tryToListenOnPortFrom:LookinSimulatorIPv4PortNumberStart to:LookinSimulatorIPv4PortNumberEnd current:LookinSimulatorIPv4PortNumberStart];
+}
+
+- (void)_tryToListenOnPortFrom:(int)fromPort to:(int)toPort current:(int)currentPort {
+    Lookin_PTChannel *channel = [Lookin_PTChannel channelWithDelegate:self];
+    [channel listenOnPort:currentPort IPv4Address:INADDR_LOOPBACK callback:^(NSError *error) {
+        if (error) {
+            if (currentPort < toPort) {
+                [self _tryToListenOnPortFrom:fromPort to:toPort current:(currentPort + 1)];
+            } else {
+                NSLog(@"LookinServerMac - Connect failed in the end. Error: %@", error);
+            }
+        } else {
+            NSLog(@"LookinServerMac - Connected successfully on 127.0.0.1:%d", currentPort);
+            self.peerChannel = channel;
+        }
+    }];
+}
+
+- (void)_sendData:(NSObject *)data frameOfType:(uint32_t)frameOfType tag:(uint32_t)tag {
+    if (self.peerChannel) {
+        NSData *archivedData = [NSKeyedArchiver archivedDataWithRootObject:data];
+        dispatch_data_t payload = [archivedData createReferencingDispatchData];
+        [self.peerChannel sendFrameOfType:frameOfType tag:tag withPayload:payload callback:nil];
+    }
+}
+
+#pragma mark - Lookin_PTChannelDelegate
+
+- (BOOL)ioFrameChannel:(Lookin_PTChannel*)channel shouldAcceptFrameOfType:(uint32_t)type tag:(uint32_t)tag payloadSize:(uint32_t)payloadSize {
+    if (channel != self.peerChannel) {
+        return NO;
+    }
+    if (type == LookinRequestTypePing || type == LookinRequestTypeApp || type == LookinRequestTypeHierarchy || type == LookinRequestTypeHierarchyDetails) {
+        return YES;
+    }
+    return NO;
+}
+
+- (void)ioFrameChannel:(Lookin_PTChannel*)channel didReceiveFrameOfType:(uint32_t)type tag:(uint32_t)tag payload:(Lookin_PTData*)payload {
+    id object = nil;
+    if (payload) {
+        id unarchivedObject = [NSKeyedUnarchiver unarchiveObjectWithData:[NSData dataWithContentsOfDispatchData:payload.dispatchData]];
+        if ([unarchivedObject isKindOfClass:[LookinConnectionAttachment class]]) {
+            LookinConnectionAttachment *attachment = (LookinConnectionAttachment *)unarchivedObject;
+            object = attachment.data;
+        } else {
+            object = unarchivedObject;
+        }
+    }
+    
+    if (type == LookinRequestTypePing) {
+        LookinConnectionResponseAttachment *res = [LookinConnectionResponseAttachment new];
+        [self _sendData:res frameOfType:type tag:tag];
+        
+    } else if (type == LookinRequestTypeApp) {
+        LookinAppInfo *info = [LookinAppInfo new];
+        info.serverReadableVersion = LOOKIN_SERVER_READABLE_VERSION;
+        info.swiftEnabledInLookinServer = -1;
+        info.appName = [NSRunningApplication currentApplication].localizedName;
+        if (!info.appName) {
+            info.appName = @"Mac App";
+        }
+        info.appBundleIdentifier = [[NSBundle mainBundle] bundleIdentifier];
+        info.deviceDescription = @"Mac";
+        info.osDescription = @"macOS";
+        info.deviceType = LookinAppInfoDeviceSimulator;
+        info.osMainVersion = 10;
+        info.screenWidth = [NSScreen mainScreen].frame.size.width;
+        info.screenHeight = [NSScreen mainScreen].frame.size.height;
+        info.screenScale = [NSScreen mainScreen].backingScaleFactor;
+        info.appInfoIdentifier = [[NSDate date] timeIntervalSince1970];
+        
+        LookinConnectionResponseAttachment *res = [LookinConnectionResponseAttachment new];
+        res.data = info;
+        [self _sendData:res frameOfType:type tag:tag];
+        
+    } else if (type == LookinRequestTypeHierarchy) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            LookinConnectionResponseAttachment *res = [LookinConnectionResponseAttachment new];
+            res.data = [LKS_MacHierarchyMaker makeHierarchyItems];
+            [self _sendData:res frameOfType:type tag:tag];
+        });
+    } else if (type == LookinRequestTypeHierarchyDetails) {
+        NSArray<LookinStaticAsyncUpdateTasksPackage *> *packages = object;
+        NSUInteger responsesDataTotalCount = 0;
+        for (LookinStaticAsyncUpdateTasksPackage *package in packages) {
+            responsesDataTotalCount += package.tasks.count;
+        }
+        
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSMutableArray<LookinDisplayItemDetail *> *details = [NSMutableArray array];
+            for (LookinStaticAsyncUpdateTasksPackage *package in packages) {
+                for (LookinStaticAsyncUpdateTask *task in package.tasks) {
+                    LookinDisplayItemDetail *detail = [LookinDisplayItemDetail new];
+                    detail.displayItemOid = task.oid;
+                    
+                    // 在 Mac 环境下，我们应该有类似的 Registry 来获取 OID 对应的对象
+                    // 这里为了跑通演示，我们暂时跳过 (正式环境中需要将 LKS_ObjectRegistry 迁移过来)
+                    NSObject *targetObj = nil; 
+                    if ([targetObj isKindOfClass:[NSView class]]) {
+                        NSView *view = (NSView *)targetObj;
+                        if (task.taskType == LookinStaticAsyncUpdateTaskTypeGroupScreenshot) {
+                            if (view.layer) {
+                                // detail.groupScreenshot = [LookinImage instanceWithImage:[view.layer lks_macGroupScreenshotWithLowQuality:NO]];
+                            }
+                        } else if (task.taskType == LookinStaticAsyncUpdateTaskTypeSoloScreenshot) {
+                            if (view.layer) {
+                                // detail.soloScreenshot = [LookinImage instanceWithImage:[view.layer lks_macSoloScreenshotWithLowQuality:NO]];
+                            }
+                        }
+                    } else if ([targetObj isKindOfClass:[NSWindow class]]) {
+                        // Window level screenshot
+                    }
+                    [details addObject:detail];
+                }
+            }
+            
+            LookinConnectionResponseAttachment *attachment = [LookinConnectionResponseAttachment new];
+            attachment.data = details;
+            attachment.dataTotalCount = responsesDataTotalCount;
+            attachment.currentDataCount = details.count;
+            [self _sendData:attachment frameOfType:type tag:tag];
+        });
+    }
+}
+
+- (void)ioFrameChannel:(Lookin_PTChannel*)channel didAcceptConnection:(Lookin_PTChannel*)otherChannel fromAddress:(Lookin_PTAddress*)address {
+    NSLog(@"LookinServerMac - acceptConnection");
+    Lookin_PTChannel *previousChannel = self.peerChannel;
+    self.peerChannel = otherChannel;
+    [previousChannel cancel];
+}
+
+- (void)ioFrameChannel:(Lookin_PTChannel*)channel didEndWithError:(NSError*)error {
+    if (self.peerChannel != channel) {
+        return;
+    }
+    NSLog(@"LookinServerMac - channel DidEndWithError:%@", error);
+    [self searchPortToListenIfNoConnection];
+}
+
+@end

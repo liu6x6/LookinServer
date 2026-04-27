@@ -6,7 +6,11 @@
 //  Created by likai.123 on 2023/11/4.
 //
 
+#if TARGET_OS_IPHONE
 #import <UIKit/UIKit.h>
+#elif TARGET_OS_MAC
+#import <AppKit/AppKit.h>
+#endif
 
 typedef void(^LKS_StringSetter)(NSString *);
 typedef void(^LKS_NumberSetter)(NSNumber *);
