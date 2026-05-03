@@ -12,3 +12,4 @@ FOUNDATION_EXPORT const unsigned char LookinServerMacVersionString[];
 #import "LKS_MacHierarchyMaker.h"
 #import "NSView+LookinServerMac.h"
 #import "CALayer+LookinServerMac.h"
+#import "LKS_MacConnectionManager.h"

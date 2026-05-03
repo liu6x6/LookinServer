@@ -5,7 +5,10 @@ let package = Package(
     name: "LookinServer",
     platforms: [.macOS(.v10_14)],
     products: [
-        .executable(name: "MacTest", targets: ["MacTest"])
+        .executable(name: "MacTest", targets: ["MacTest"]),
+        .library(name: "LookinServerBase", targets: ["LookinServerBase"]),
+        .library(name: "LookinServerShared", targets: ["LookinServerShared"]),
+        .library(name: "LookinServerMac", targets: ["LookinServerMac", "LookinServerShared"]),
     ],
     dependencies: [],
     targets: [
@@ -18,6 +21,7 @@ let package = Package(
             path: "Src/Main/Shared",
             publicHeadersPath: "",
             cSettings: [
+                .headerSearchPath("../../../LookinServerMac/Classes"),
                 .headerSearchPath("**"),
                 .headerSearchPath("Category"),
                 .headerSearchPath("Message"),
@@ -61,8 +65,12 @@ let package = Package(
                            "LookinServerShared"],
             path: "MacTest",
             cSettings: [
+                .headerSearchPath("**"),
                 .headerSearchPath("../LookinServerMac/Classes"),
                 .headerSearchPath("../Src/Main/Shared")
+            ],
+            cxxSettings: [
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1")
             ]
         )
     ]

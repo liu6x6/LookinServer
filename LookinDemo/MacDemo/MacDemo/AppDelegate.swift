@@ -6,6 +6,8 @@
 //
 
 import Cocoa
+import LookinServerMac
+
 
 @main
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -15,6 +17,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
         // Insert code here to initialize your application
+        // 启动本地监听服务
+        LKS_MacConnectionManager.sharedInstance()
     }
 
     func applicationWillTerminate(_ aNotification: Notification) {

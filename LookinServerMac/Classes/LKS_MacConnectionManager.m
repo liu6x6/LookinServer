@@ -126,12 +126,14 @@
         LookinConnectionResponseAttachment *res = [LookinConnectionResponseAttachment new];
         res.data = info;
         [self _sendData:res frameOfType:type tag:tag];
+        NSLog(@"send LookinAppInfo = %@",info);
         
     } else if (type == LookinRequestTypeHierarchy) {
         dispatch_async(dispatch_get_main_queue(), ^{
             LookinConnectionResponseAttachment *res = [LookinConnectionResponseAttachment new];
             res.data = [LKS_MacHierarchyMaker makeHierarchyItems];
             [self _sendData:res frameOfType:type tag:tag];
+            NSLog(@"send LookinRequestTypeHierarchy ");
         });
     } else if (type == LookinRequestTypeHierarchyDetails) {
         NSArray<LookinStaticAsyncUpdateTasksPackage *> *packages = object;
