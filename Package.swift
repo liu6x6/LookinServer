@@ -11,7 +11,10 @@ let package = Package(
     targets: [
         .target(
             name: "LookinServerShared",
-            dependencies: [.target(name: "LookinServerBase")],
+            dependencies: [
+                .target(name: "LookinServerBase"),
+          
+                          ],
             path: "Src/Main/Shared",
             publicHeadersPath: "",
             cSettings: [
@@ -26,7 +29,9 @@ let package = Package(
         ),
         .target(
             name: "LookinServerMac",
-            dependencies: [.target(name: "LookinServerShared"), .target(name: "LookinServerBase")],
+            dependencies: [
+                .target(name: "LookinServerShared"),
+                .target(name: "LookinServerBase")],
             path: "LookinServerMac/Classes",
             publicHeadersPath: "",
             cSettings: [
@@ -52,7 +57,8 @@ let package = Package(
         ),
         .target(
             name: "MacTest",
-            dependencies: ["LookinServerMac", "LookinServerShared"],
+            dependencies: ["LookinServerMac",
+                           "LookinServerShared"],
             path: "MacTest",
             cSettings: [
                 .headerSearchPath("../LookinServerMac/Classes"),

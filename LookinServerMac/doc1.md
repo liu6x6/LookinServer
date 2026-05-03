@@ -46,8 +46,7 @@
   你可以看到：
    1. 它从 [LKS_MacAdapter allWindows] 拿到 NSApplication
       的顶层窗口，并以此为入口向下遍历 contentView。
-   2. 遇到所有的 NSView 时，最核心的操作是调用我们之前写的 [view
-      lks_getTopLeftFrame] 进行坐标系翻转，然后赋值给跨平台模型。
+   2. 遇到所有的 NSView 时，最核心的操作是调用我们之前写的 [view lks_getTopLeftFrame] 进行坐标系翻转，然后赋值给跨平台模型。
    3. 它通过递归 subviews 来构建整个子父视图的从属关系。
 
   ---
