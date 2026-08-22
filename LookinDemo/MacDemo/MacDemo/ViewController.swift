@@ -12,6 +12,8 @@ class ViewController: NSViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        let layer = self.view.layer
+        layer?.backgroundColor = NSColor.lightGray.cgColor
         // Do any additional setup after loading the view.
     }
 

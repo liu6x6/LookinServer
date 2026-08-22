@@ -28,7 +28,8 @@ let package = Package(
                 .headerSearchPath("Peertalk"),
             ],
             cxxSettings: [
-                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1")
+                .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1"),
+                .define("TARGET_OS_OSX", to: "1")
             ]
         ),
         .target(
@@ -44,6 +45,7 @@ let package = Package(
                 .headerSearchPath("../../Src/Main/Shared/Category"),
                 .headerSearchPath("../../Src/Main/Shared/Message"),
                 .headerSearchPath("../../Src/Main/Shared/Peertalk"),
+                .headerSearchPath("../../Src/Main/Server/Category"),
             ],
             cxxSettings: [
                 .define("SHOULD_COMPILE_LOOKIN_SERVER", to: "1"),

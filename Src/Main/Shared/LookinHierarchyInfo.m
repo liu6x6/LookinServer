@@ -22,7 +22,32 @@
 #import "LKS_CustomAttrSetterManager.h"
 #endif
 
+#if TARGET_OS_MAC
+#import "LKS_MacHierarchyMaker.h"
+#endif
+
+
 @implementation LookinHierarchyInfo
+
+#if TARGET_OS_MAC
++ (instancetype)staticInfoWithLookinVersion:(NSString *)version {
+    BOOL readCustomInfo = NO;
+    // Client 1.0.4 开始支持 customInfo
+    if (version && [version lookin_numbericOSVersion] >= 10004) {
+        readCustomInfo = YES;
+    }
+    
+//    [[LKS_CustomAttrSetterManager sharedInstance] removeAll];
+    
+    LookinHierarchyInfo *info = [LookinHierarchyInfo new];
+    info.serverVersion = LOOKIN_SERVER_VERSION;
+    info.displayItems = [LKS_MacHierarchyMaker makeHierarchyItems];
+    info.appInfo = [LookinAppInfo currentInfoWithScreenshot:false icon:YES localIdentifiers:nil];
+    info.collapsedClassList = nil;
+    info.colorAlias = nil;
+    return info;
+}
+#endif
 
 #if TARGET_OS_IPHONE
 

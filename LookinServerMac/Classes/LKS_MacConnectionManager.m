@@ -5,7 +5,9 @@
 #import "LookinConnectionResponseAttachment.h"
 #import "LookinAppInfo.h"
 #import "LKS_MacHierarchyMaker.h"
+#import "LKS_MacAttributeMaker.h"
 #import "LKS_MacAdapter.h"
+#import "NSView+LookinServerMac.h"
 #import <AppKit/AppKit.h>
 #import "LookinStaticAsyncUpdateTask.h"
 #import "LookinDisplayItemDetail.h"
@@ -14,6 +16,8 @@
 #import "LookinObject.h"
 #import "NSObject+LookinServerMac.h"
 #import "CALayer+LookinServerMac.h"
+#import "NSData+HexDump.h"
+#import "LookinHierarchyInfo.h"
 
 @interface LKS_MacConnectionManager () <Lookin_PTChannelDelegate>
 @property (nonatomic, strong) Lookin_PTChannel *peerChannel;
@@ -72,6 +76,8 @@
 - (void)_sendData:(NSObject *)data frameOfType:(uint32_t)frameOfType tag:(uint32_t)tag {
     if (self.peerChannel) {
         NSData *archivedData = [NSKeyedArchiver archivedDataWithRootObject:data];
+        NSLog(@"type =[%d] send data: \n%@",frameOfType,[archivedData hexDump]);
+
         dispatch_data_t payload = [archivedData createReferencingDispatchData];
         [self.peerChannel sendFrameOfType:frameOfType tag:tag withPayload:payload callback:nil];
     }
@@ -130,9 +136,20 @@
         
     } else if (type == LookinRequestTypeHierarchy) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            NSString *clientVersion = nil;
+            if ([object isKindOfClass:[NSDictionary class]]) {
+                NSDictionary<NSString *, id> *params = object;
+                NSString *version = params[@"clientVersion"];
+                if ([version isKindOfClass:[NSString class]]) {
+                    clientVersion = version;
+                }
+            }
+            
             LookinConnectionResponseAttachment *res = [LookinConnectionResponseAttachment new];
-            res.data = [LKS_MacHierarchyMaker makeHierarchyItems];
+//            res.data = [LKS_MacHierarchyMaker makeHierarchyItems];
+            res.data = [LookinHierarchyInfo staticInfoWithLookinVersion:clientVersion];
             [self _sendData:res frameOfType:type tag:tag];
+            
             NSLog(@"send LookinRequestTypeHierarchy ");
         });
     } else if (type == LookinRequestTypeHierarchyDetails) {
@@ -153,24 +170,20 @@
                     if ([targetObj isKindOfClass:[NSView class]]) {
                         NSView *view = (NSView *)targetObj;
                         if (task.taskType == LookinStaticAsyncUpdateTaskTypeGroupScreenshot) {
-                            if (view.layer) {
-                                NSImage *img = [view.layer lks_macGroupScreenshotWithLowQuality:NO];
-                                detail.groupScreenshot = (LookinImage *)img;
-                            }
+                            detail.groupScreenshot = [view lks_macGroupScreenshotWithLowQuality:NO];
                         } else if (task.taskType == LookinStaticAsyncUpdateTaskTypeSoloScreenshot) {
-                            if (view.layer) {
-                                NSImage *img = [view.layer lks_macSoloScreenshotWithLowQuality:NO];
-                                detail.soloScreenshot = (LookinImage *)img;
-                            }
+                            detail.soloScreenshot = [view lks_macSoloScreenshotWithLowQuality:NO];
                         }
                     } else if ([targetObj isKindOfClass:[NSWindow class]]) {
                         NSWindow *window = (NSWindow *)targetObj;
                         if (task.taskType == LookinStaticAsyncUpdateTaskTypeGroupScreenshot) {
-                            if (window.contentView.layer) {
-                                NSImage *img = [window.contentView.layer lks_macGroupScreenshotWithLowQuality:NO];
-                                detail.groupScreenshot = (LookinImage *)img;
-                            }
+                            detail.groupScreenshot = [window.contentView lks_macGroupScreenshotWithLowQuality:NO];
+                        } else if (task.taskType == LookinStaticAsyncUpdateTaskTypeSoloScreenshot) {
+                            detail.soloScreenshot = [window.contentView lks_macGroupScreenshotWithLowQuality:NO];
                         }
+                    }
+                    if (task.attrRequest != LookinDetailUpdateTaskAttrRequest_NotNeed) {
+                        detail.attributesGroupList = [LKS_MacAttributeMaker attributeGroupsForObject:targetObj];
                     }
                     [details addObject:detail];
                 }
@@ -181,6 +194,7 @@
             attachment.dataTotalCount = responsesDataTotalCount;
             attachment.currentDataCount = details.count;
             [self _sendData:attachment frameOfType:type tag:tag];
+            NSLog(@"send LookinRequestTypeHierarchyDetails ");
         });
     } else if (type == LookinRequestTypeInbuiltAttrModification) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -238,6 +252,8 @@
             detail.displayItemOid = modification.targetOid;
             attachment.data = detail;
             [self _sendData:attachment frameOfType:type tag:tag];
+            NSLog(@"send LookinRequestTypeInbuiltAttrModification ");
+
         });
     }
 }

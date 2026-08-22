@@ -133,6 +133,132 @@ static NSString * const CodingKey_DeviceType = @"8";
     return NO;
 }
 
+#if TARGET_OS_MAC
+
++ (LookinAppInfo *)currentInfoWithScreenshot:(BOOL)hasScreenshot icon:(BOOL)hasIcon localIdentifiers:(NSArray<NSNumber *> *)localIdentifiers {
+    NSInteger selfIdentifier = [self getAppInfoIdentifier];
+    if ([localIdentifiers containsObject:@(selfIdentifier)]) {
+        LookinAppInfo *info = [LookinAppInfo new];
+        info.appInfoIdentifier = selfIdentifier;
+        info.shouldUseCache = YES;
+        return info;
+    }
+    
+    LookinAppInfo *info = [[LookinAppInfo alloc] init];
+    info.serverReadableVersion = LOOKIN_SERVER_READABLE_VERSION;
+#ifdef LOOKIN_SERVER_SWIFT_ENABLED
+    info.swiftEnabledInLookinServer = 1;
+#else
+    info.swiftEnabledInLookinServer = -1;
+#endif
+    info.appInfoIdentifier = selfIdentifier;
+    info.appName = [self appName];
+    info.deviceDescription = [[NSHost currentHost] localizedName];
+    info.appBundleIdentifier = [[NSBundle mainBundle] bundleIdentifier];
+//    if ([self isSimulator]) {
+//        info.deviceType = LookinAppInfoDeviceSimulator;
+//    } else if ([LKS_MultiplatformAdapter isiPad]) {
+//        info.deviceType = LookinAppInfoDeviceIPad;
+//    } else {
+//        info.deviceType = LookinAppInfoDeviceOthers;
+//    }
+    info.deviceType = LookinAppInfoDeviceSimulator;
+    
+    NSOperatingSystemVersion version = [[NSProcessInfo processInfo] operatingSystemVersion];
+
+    NSString *systemVersion = [NSString stringWithFormat:@"%ld.%ld.%ld",
+                               (long)version.majorVersion,
+                               (long)version.minorVersion,
+                               (long)version.patchVersion];
+    
+    info.osDescription = systemVersion;
+    
+    NSString *mainVersionStr =  [NSString stringWithFormat:@"%ld", (long)version.majorVersion];
+    info.osMainVersion = version.majorVersion;
+    
+    CGSize screenSize = [NSScreen mainScreen].frame.size;
+    info.screenWidth = screenSize.width;
+    info.screenHeight = screenSize.height;
+    info.screenScale =  [NSScreen mainScreen].backingScaleFactor;
+
+//    if (hasScreenshot) {
+//        info.screenshot = [self screenshotImage];
+//    }
+    if (hasIcon) {
+        info.appIcon = [self appIcon];
+    }
+    
+    return info;
+}
+
++ (NSImage *)appIcon {
+    NSBundle *bundle = [NSBundle mainBundle];
+    NSDictionary *info = bundle.infoDictionary;
+
+    NSString *imageName = nil;
+
+    // macOS asset catalog 常见
+    id iconName = info[@"CFBundleIconName"];
+    if ([iconName isKindOfClass:NSString.class] && ((NSString *)iconName).length > 0) {
+        imageName = iconName;
+    }
+
+    // 老式 macOS bundle
+    if (!imageName.length) {
+        id iconFile = info[@"CFBundleIconFile"];
+        if ([iconFile isKindOfClass:NSString.class] && ((NSString *)iconFile).length > 0) {
+            imageName = iconFile;
+        }
+    }
+
+    if (!imageName.length) {
+        return nil;
+    }
+
+    NSImage *image = [bundle imageForResource:imageName];
+    if (image) {
+        return image;
+    }
+
+    // 有些 CFBundleIconFile 不带扩展名，补 icns 再试一次
+    if (![imageName.pathExtension length]) {
+        image = [bundle imageForResource:[imageName stringByAppendingPathExtension:@"icns"]];
+    }
+
+    return image;
+}
+
++ (NSImage *)screenshotImage {
+    NSWindow *window = [NSApp keyWindow];
+    if (!window) {
+        return nil;
+    }
+
+    NSView *view = window.contentView;
+    if (!view) {
+        return nil;
+    }
+
+    NSRect bounds = view.bounds;
+    if (bounds.size.width <= 0 || bounds.size.height <= 0) {
+        return nil;
+    }
+
+    NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect:bounds];
+    if (!rep) {
+        return nil;
+    }
+
+    [view cacheDisplayInRect:bounds toBitmapImageRep:rep];
+
+    NSImage *image = [[NSImage alloc] initWithSize:bounds.size];
+    [image addRepresentation:rep];
+
+    return image;
+}
+
+#endif
+
 #if TARGET_OS_IPHONE
 
 + (LookinAppInfo *)currentInfoWithScreenshot:(BOOL)hasScreenshot icon:(BOOL)hasIcon localIdentifiers:(NSArray<NSNumber *> *)localIdentifiers {
@@ -183,12 +309,6 @@ static NSString * const CodingKey_DeviceType = @"8";
     return info;
 }
 
-+ (NSString *)appName {
-    NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
-    NSString *displayName = [info objectForKey:@"CFBundleDisplayName"];
-    NSString *name = [info objectForKey:@"CFBundleName"];
-    return displayName.length ? displayName : name;
-}
 
 + (UIImage *)appIcon {
 #if TARGET_OS_TV
@@ -240,6 +360,13 @@ static NSString * const CodingKey_DeviceType = @"8";
 }
 
 #endif
+
++ (NSString *)appName {
+    NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
+    NSString *displayName = [info objectForKey:@"CFBundleDisplayName"];
+    NSString *name = [info objectForKey:@"CFBundleName"];
+    return displayName.length ? displayName : name;
+}
 
 + (NSInteger)getAppInfoIdentifier {
     static dispatch_once_t onceToken;

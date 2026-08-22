@@ -10,7 +10,7 @@
 
 #import "NSObject+Lookin.h"
 #import "NSObject+LookinServer.h"
-#import "LookinServerDefines.h"
+//#import "LookinServerDefines.h"
 #import "LKS_ObjectRegistry.h"
 #import <objc/runtime.h>
 

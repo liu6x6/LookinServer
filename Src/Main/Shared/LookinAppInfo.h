@@ -57,6 +57,10 @@ typedef NS_ENUM(NSInteger, LookinAppInfoDevice) {
 
 - (BOOL)isEqualToAppInfo:(LookinAppInfo *)info;
 
+#if TARGET_OS_MAC
++ (LookinAppInfo *)currentInfoWithScreenshot:(BOOL)hasScreenshot icon:(BOOL)hasIcon localIdentifiers:(NSArray<NSNumber *> *)localIdentifiers;
+#endif
+
 #if TARGET_OS_IPHONE
 
 + (LookinAppInfo *)currentInfoWithScreenshot:(BOOL)hasScreenshot icon:(BOOL)hasIcon localIdentifiers:(NSArray<NSNumber *> *)localIdentifiers;

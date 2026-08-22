@@ -22,6 +22,10 @@
 
 @interface LookinHierarchyInfo : NSObject <NSSecureCoding, NSCopying>
 
+#if TARGET_OS_MAC
++ (instancetype)staticInfoWithLookinVersion:(NSString *)version;
+#endif
+
 #if TARGET_OS_IPHONE
 
 /// version 可能为 nil，此时说明 Client 版本号 < 1.0.4

@@ -13,7 +13,14 @@ Pod::Spec.new do |spec|
   spec.requires_arc = true
 
   spec.subspec "Core" do |ss|
-    ss.source_files = ["LookinServerMac/Classes/**/*", "Src/Base/**/*", "Src/Main/Shared/**/*"]
+    ss.source_files = [
+      "LookinServerMac/Classes/**/*", 
+      "Src/Base/**/*", 
+      "Src/Main/Shared/**/*",
+      "Src/Main/Shared/LookinDefines.h",
+      "Src/Main/Server/Others/LookinServerDefines.h",
+      "Src/Main/Server/Category/NSObject+LookinServer.{h,m}"
+    ]
     ss.pod_target_xcconfig = {
        "GCC_PREPROCESSOR_DEFINITIONS" => "$(inherited) SHOULD_COMPILE_LOOKIN_SERVER=1 TARGET_OS_OSX=1"
     }
