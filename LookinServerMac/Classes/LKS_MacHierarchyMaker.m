@@ -13,9 +13,14 @@
     NSArray<NSWindow *> *windows = [LKS_MacAdapter allWindows];
     
     for (NSWindow *window in windows) {
+        [self _logHierarchyForWindow:window];
+
         LookinDisplayItem *windowItem = [[LookinDisplayItem alloc] init];
         windowItem.viewObject = [LookinObject instanceWithObject:window];
         windowItem.shouldCaptureImage = YES;
+        if (window.title.length > 0) {
+            windowItem.customDisplayTitle = window.title;
+        }
         // 注册并获取 OID
         [window lks_registerOid];
         
@@ -32,6 +37,55 @@
     }
     
     return windowItems;
+}
+
++ (void)_logHierarchyForWindow:(NSWindow *)window {
+    NSLog(@"LookinServerMac - Window %@ title=%@ frame=%@ visible=%@ contentView=%@",
+          @(window.windowNumber),
+          window.title,
+          NSStringFromRect(window.frame),
+          @(window.isVisible),
+          NSStringFromClass(window.contentView.class));
+    [self _logView:window.contentView indent:0];
+    [self _logLayer:window.contentView.layer indent:0];
+}
+
++ (void)_logView:(NSView *)view indent:(NSUInteger)indent {
+    if (!view) {
+        return;
+    }
+    NSString *prefix = [@"" stringByPaddingToLength:indent * 2 withString:@" " startingAtIndex:0];
+    NSLog(@"LookinServerMac - %@View %@ frame=%@ bounds=%@ hidden=%@ alpha=%@ wantsLayer=%@ layer=%@ subviews=%@",
+          prefix,
+          NSStringFromClass(view.class),
+          NSStringFromRect(view.frame),
+          NSStringFromRect(view.bounds),
+          @(view.isHidden),
+          @(view.alphaValue),
+          @(view.wantsLayer),
+          view.layer ? NSStringFromClass(view.layer.class) : @"nil",
+          @(view.subviews.count));
+    for (NSView *subview in view.subviews) {
+        [self _logView:subview indent:indent + 1];
+    }
+}
+
++ (void)_logLayer:(CALayer *)layer indent:(NSUInteger)indent {
+    if (!layer) {
+        return;
+    }
+    NSString *prefix = [@"" stringByPaddingToLength:indent * 2 withString:@" " startingAtIndex:0];
+    NSLog(@"LookinServerMac - %@Layer %@ frame=%@ bounds=%@ hidden=%@ opacity=%@ sublayers=%@",
+          prefix,
+          NSStringFromClass(layer.class),
+          NSStringFromRect(NSRectFromCGRect(layer.frame)),
+          NSStringFromRect(NSRectFromCGRect(layer.bounds)),
+          @(layer.isHidden),
+          @(layer.opacity),
+          @(layer.sublayers.count));
+    for (CALayer *sublayer in layer.sublayers) {
+        [self _logLayer:sublayer indent:indent + 1];
+    }
 }
 
 + (LookinDisplayItem *)_buildItemFromView:(NSView *)view {

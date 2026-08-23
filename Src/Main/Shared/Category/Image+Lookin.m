@@ -16,7 +16,9 @@
 @implementation NSImage (LookinClient)
 
 - (NSData *)lookin_data {
-    return [self TIFFRepresentation];
+    NSBitmapImageRep *representation = [NSBitmapImageRep imageRepWithData:self.TIFFRepresentation];
+    NSData *data = [representation representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    return data ?: self.TIFFRepresentation;
 }
 
 @end

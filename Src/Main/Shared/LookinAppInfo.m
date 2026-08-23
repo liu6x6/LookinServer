@@ -153,6 +153,9 @@ static NSString * const CodingKey_DeviceType = @"8";
 #endif
     info.appInfoIdentifier = selfIdentifier;
     info.appName = [self appName];
+    if (!info.appName.length) {
+        info.appName = [NSProcessInfo processInfo].processName;
+    }
     info.deviceDescription = [[NSHost currentHost] localizedName];
     info.appBundleIdentifier = [[NSBundle mainBundle] bundleIdentifier];
 //    if ([self isSimulator]) {

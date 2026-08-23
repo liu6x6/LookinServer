@@ -16,11 +16,13 @@
 #import "LookinObject.h"
 #import "NSObject+LookinServerMac.h"
 #import "CALayer+LookinServerMac.h"
-#import "NSData+HexDump.h"
 #import "LookinHierarchyInfo.h"
+
+static const NSUInteger LookinMacHierarchyDetailsTasksPerResponse = 10;
 
 @interface LKS_MacConnectionManager () <Lookin_PTChannelDelegate>
 @property (nonatomic, strong) Lookin_PTChannel *peerChannel;
+@property (atomic, assign) NSUInteger hierarchyDetailsRequestGeneration;
 @end
 
 @implementation LKS_MacConnectionManager
@@ -32,11 +34,6 @@
         sharedInstance = [[LKS_MacConnectionManager alloc] init];
     });
     return sharedInstance;
-}
-
-+ (void)load {
-    // Automatically start listening when the framework is loaded
-    [self sharedInstance];
 }
 
 - (instancetype)init {
@@ -76,7 +73,7 @@
 - (void)_sendData:(NSObject *)data frameOfType:(uint32_t)frameOfType tag:(uint32_t)tag {
     if (self.peerChannel) {
         NSData *archivedData = [NSKeyedArchiver archivedDataWithRootObject:data];
-        NSLog(@"type =[%d] send data: \n%@",frameOfType,[archivedData hexDump]);
+        NSLog(@"LookinServerMac - send type=%u size=%@ bytes", frameOfType, @(archivedData.length));
 
         dispatch_data_t payload = [archivedData createReferencingDispatchData];
         [self.peerChannel sendFrameOfType:frameOfType tag:tag withPayload:payload callback:nil];
@@ -89,7 +86,7 @@
     if (channel != self.peerChannel) {
         return NO;
     }
-    if (type == LookinRequestTypePing || type == LookinRequestTypeApp || type == LookinRequestTypeHierarchy || type == LookinRequestTypeHierarchyDetails || type == LookinRequestTypeInbuiltAttrModification) {
+    if (type == LookinRequestTypePing || type == LookinRequestTypeApp || type == LookinRequestTypeHierarchy || type == LookinRequestTypeHierarchyDetails || type == LookinRequestTypeInbuiltAttrModification || type == LookinPush_CanceHierarchyDetails) {
         return YES;
     }
     return NO;
@@ -107,7 +104,9 @@
         }
     }
     
-    if (type == LookinRequestTypePing) {
+    if (type == LookinPush_CanceHierarchyDetails) {
+        self.hierarchyDetailsRequestGeneration += 1;
+    } else if (type == LookinRequestTypePing) {
         LookinConnectionResponseAttachment *res = [LookinConnectionResponseAttachment new];
         [self _sendData:res frameOfType:type tag:tag];
         
@@ -153,6 +152,7 @@
             NSLog(@"send LookinRequestTypeHierarchy ");
         });
     } else if (type == LookinRequestTypeHierarchyDetails) {
+        NSUInteger requestGeneration = ++self.hierarchyDetailsRequestGeneration;
         NSArray<LookinStaticAsyncUpdateTasksPackage *> *packages = object;
         NSUInteger responsesDataTotalCount = 0;
         for (LookinStaticAsyncUpdateTasksPackage *package in packages) {
@@ -162,7 +162,14 @@
         dispatch_async(dispatch_get_main_queue(), ^{
             NSMutableArray<LookinDisplayItemDetail *> *details = [NSMutableArray array];
             for (LookinStaticAsyncUpdateTasksPackage *package in packages) {
-                for (LookinStaticAsyncUpdateTask *task in package.tasks) {
+                NSArray<LookinStaticAsyncUpdateTask *> *packageTasks = package.tasks;
+                for (NSUInteger start = 0; start < packageTasks.count; start += LookinMacHierarchyDetailsTasksPerResponse) {
+                    if (requestGeneration != self.hierarchyDetailsRequestGeneration) {
+                        return;
+                    }
+                    NSUInteger count = MIN(LookinMacHierarchyDetailsTasksPerResponse, packageTasks.count - start);
+                    NSArray<LookinStaticAsyncUpdateTask *> *taskBatch = [packageTasks subarrayWithRange:NSMakeRange(start, count)];
+                    for (LookinStaticAsyncUpdateTask *task in taskBatch) {
                     LookinDisplayItemDetail *detail = [LookinDisplayItemDetail new];
                     detail.displayItemOid = task.oid;
                     
@@ -187,13 +194,15 @@
                     }
                     [details addObject:detail];
                 }
+
+                LookinConnectionResponseAttachment *attachment = [LookinConnectionResponseAttachment new];
+                attachment.data = details;
+                attachment.dataTotalCount = responsesDataTotalCount;
+                attachment.currentDataCount = details.count;
+                [self _sendData:attachment frameOfType:type tag:tag];
+                [details removeAllObjects];
+                }
             }
-            
-            LookinConnectionResponseAttachment *attachment = [LookinConnectionResponseAttachment new];
-            attachment.data = details;
-            attachment.dataTotalCount = responsesDataTotalCount;
-            attachment.currentDataCount = details.count;
-            [self _sendData:attachment frameOfType:type tag:tag];
             NSLog(@"send LookinRequestTypeHierarchyDetails ");
         });
     } else if (type == LookinRequestTypeInbuiltAttrModification) {
